@@ -15,7 +15,7 @@ export const env = {
   isProduction,
   mongoUri: process.env.MONGODB_URI || 'mongodb://127.0.0.1:27017/kanbee',
   jwtAccessSecret: process.env.JWT_ACCESS_SECRET || 'dev-only-insecure-secret-change-me',
-  jwtAccessExpiresIn: process.env.JWT_ACCESS_EXPIRES_IN || '15m',
+  jwtAccessExpiresIn: process.env.JWT_ACCESS_EXPIRES_IN || '7d',
   clientUrl: process.env.CLIENT_URL || 'http://localhost:5173',
 }
 

@@ -4,7 +4,7 @@ export const ACCESS_COOKIE_NAME = 'accessToken'
 
 function durationToMs(value) {
   const match = /^(\d+)([smhd])$/.exec(String(value).trim())
-  if (!match) return 15 * 60 * 1000
+  if (!match) return 7 * 24 * 60 * 60 * 1000
   const amount = Number(match[1])
   const unitMs = { s: 1000, m: 60 * 1000, h: 60 * 60 * 1000, d: 24 * 60 * 60 * 1000 }
   return amount * unitMs[match[2]]
