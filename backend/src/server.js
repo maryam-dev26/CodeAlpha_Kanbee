@@ -20,12 +20,23 @@ async function main() {
     const server = await startServer()
 
     async function shutdown(signal) {
-      console.log(`${signal} received, shutting down gracefully`)
-      server.close(async () => {
-        await disconnectDB()
-        process.exit(0)
-      })
+  console.log(`${signal} received, shutting down gracefully`)
+
+  server.close(async (error) => {
+    try {
+      if (error) {
+        console.error('Error closing server:', error)
+        process.exitCode = 1
+      }
+
+      await disconnectDB()
+      console.log('MongoDB disconnected')
+    } catch (error) {
+      console.error('Error disconnecting MongoDB:', error)
+      process.exitCode = 1
     }
+  })
+}
 
     process.on('SIGINT', () => shutdown('SIGINT'))
     process.on('SIGTERM', () => shutdown('SIGTERM'))
