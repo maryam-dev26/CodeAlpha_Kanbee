@@ -14,6 +14,19 @@ export interface RegisterValues {
   confirmPassword: string
 }
 
+export type ProjectField = 'name' | 'description'
+
+export type ProjectErrors = Partial<Record<ProjectField, string>>
+
+export interface ProjectValues {
+  name: string
+  description: string
+}
+
+export const PROJECT_NAME_MIN_LENGTH = 2
+export const PROJECT_NAME_MAX_LENGTH = 100
+export const PROJECT_DESCRIPTION_MAX_LENGTH = 1000
+
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
 export function validateEmail(email: string): string | undefined {
@@ -78,6 +91,32 @@ export function validateRegister(values: RegisterValues): AuthErrors {
     errors.confirmPassword = 'Please confirm your password.'
   } else if (values.confirmPassword !== values.password) {
     errors.confirmPassword = 'Passwords do not match.'
+  }
+
+  return errors
+}
+
+export function normalizeProjectValues(values: ProjectValues): ProjectValues {
+  return {
+    name: values.name.trim(),
+    description: values.description.trim(),
+  }
+}
+
+export function validateProject(values: ProjectValues): ProjectErrors {
+  const errors: ProjectErrors = {}
+  const name = values.name.trim()
+
+  if (!name) {
+    errors.name = 'Project name is required.'
+  } else if (name.length < PROJECT_NAME_MIN_LENGTH) {
+    errors.name = `Project name must be at least ${PROJECT_NAME_MIN_LENGTH} characters.`
+  } else if (name.length > PROJECT_NAME_MAX_LENGTH) {
+    errors.name = `Project name cannot exceed ${PROJECT_NAME_MAX_LENGTH} characters.`
+  }
+
+  if (values.description.trim().length > PROJECT_DESCRIPTION_MAX_LENGTH) {
+    errors.description = `Description cannot exceed ${PROJECT_DESCRIPTION_MAX_LENGTH} characters.`
   }
 
   return errors
