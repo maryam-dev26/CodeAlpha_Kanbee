@@ -5,9 +5,10 @@ import TopNavbar from './TopNavbar'
 
 interface DashboardLayoutProps {
   children: ReactNode
+  title?: string
 }
 
-function DashboardLayout({ children }: DashboardLayoutProps) {
+function DashboardLayout({ children, title = 'Dashboard' }: DashboardLayoutProps) {
   const [isSidebarOpen, setIsSidebarOpen] = useState(false)
 
   return (
@@ -24,7 +25,7 @@ function DashboardLayout({ children }: DashboardLayoutProps) {
       )}
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <TopNavbar onOpenSidebar={() => setIsSidebarOpen(true)} />
+        <TopNavbar onOpenSidebar={() => setIsSidebarOpen(true)} title={title} />
         <main className="flex-1 px-4 py-6 sm:px-6 lg:px-8">{children}</main>
       </div>
     </div>

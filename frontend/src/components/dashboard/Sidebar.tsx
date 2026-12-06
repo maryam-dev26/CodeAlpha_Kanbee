@@ -1,6 +1,15 @@
+import { NavLink } from 'react-router-dom'
+import type { ComponentType } from 'react'
+
 interface SidebarProps {
   isOpen: boolean
   onClose: () => void
+}
+
+interface NavItem {
+  label: string
+  Icon: ComponentType
+  to?: string
 }
 
 function DashboardIcon() {
@@ -39,12 +48,18 @@ function SettingsIcon() {
   )
 }
 
-const navItems = [
-  { label: 'Dashboard', Icon: DashboardIcon, isActive: true },
-  { label: 'Projects', Icon: ProjectsIcon, isActive: false },
-  { label: 'Tasks', Icon: TasksIcon, isActive: false },
-  { label: 'Settings', Icon: SettingsIcon, isActive: false },
+const navItems: NavItem[] = [
+  { label: 'Dashboard', Icon: DashboardIcon, to: '/dashboard' },
+  { label: 'Projects', Icon: ProjectsIcon, to: '/projects' },
+  { label: 'Tasks', Icon: TasksIcon },
+  { label: 'Settings', Icon: SettingsIcon },
 ]
+
+function navItemClass(isActive: boolean) {
+  return `flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 ${
+    isActive ? 'bg-indigo-600 text-white' : 'text-slate-300 hover:bg-slate-800 hover:text-white'
+  }`
+}
 
 function Sidebar({ isOpen, onClose }: SidebarProps) {
   return (
@@ -78,20 +93,19 @@ function Sidebar({ isOpen, onClose }: SidebarProps) {
 
       <nav aria-label="Dashboard navigation" className="flex-1 px-3 py-2">
         <ul className="space-y-1">
-          {navItems.map(({ label, Icon, isActive }) => (
+          {navItems.map(({ label, Icon, to }) => (
             <li key={label}>
-              <button
-                type="button"
-                aria-current={isActive ? 'page' : undefined}
-                className={`flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 ${
-                  isActive
-                    ? 'bg-indigo-600 text-white'
-                    : 'text-slate-300 hover:bg-slate-800 hover:text-white'
-                }`}
-              >
-                <Icon />
-                {label}
-              </button>
+              {to ? (
+                <NavLink to={to} onClick={onClose} className={({ isActive }) => navItemClass(isActive)}>
+                  <Icon />
+                  {label}
+                </NavLink>
+              ) : (
+                <button type="button" className={navItemClass(false)}>
+                  <Icon />
+                  {label}
+                </button>
+              )}
             </li>
           ))}
         </ul>

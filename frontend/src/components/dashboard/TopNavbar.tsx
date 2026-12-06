@@ -1,8 +1,9 @@
 interface TopNavbarProps {
   onOpenSidebar: () => void
+  title: string
 }
 
-function TopNavbar({ onOpenSidebar }: TopNavbarProps) {
+function TopNavbar({ onOpenSidebar, title }: TopNavbarProps) {
   return (
     <header className="sticky top-0 z-30 border-b border-slate-200 bg-white">
       <div className="flex h-16 items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
@@ -20,7 +21,7 @@ function TopNavbar({ onOpenSidebar }: TopNavbarProps) {
 
           <div className="min-w-0">
             <p className="text-xs font-medium text-slate-400">Overview</p>
-            <h1 className="truncate text-base font-semibold text-slate-900">Dashboard</h1>
+            <h1 className="truncate text-base font-semibold text-slate-900">{title}</h1>
           </div>
         </div>
 
