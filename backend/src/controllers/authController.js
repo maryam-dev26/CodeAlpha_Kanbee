@@ -24,6 +24,10 @@ export const register = asyncHandler(async (req, res) => {
     throw new AppError('Password must be at least 8 characters', 400)
   }
 
+  if (password.length > 72) {
+    throw new AppError('Password cannot exceed 72 characters', 400)
+  }
+
   const normalizedEmail = String(email).toLowerCase().trim()
 
   const existingUser = await User.findOne({ email: normalizedEmail })

@@ -90,6 +90,37 @@ test('Kanbee backend end-to-end', async (t) => {
     assert.equal(res.status, 400)
   })
 
+  await t.test('rejects a password longer than 72 characters', async () => {
+    const email = 'long-password@example.com'
+    const res = await request(app)
+      .post('/api/auth/register')
+      .send({
+        name: 'Long Password',
+        email,
+        password: 'a'.repeat(73),
+      })
+
+    assert.equal(res.status, 400)
+    assert.equal(res.body.success, false)
+    assert.equal(res.body.message, 'Password cannot exceed 72 characters')
+
+    const registered = await User.countDocuments({ email })
+    assert.equal(registered, 0)
+  })
+
+  await t.test('accepts a password of exactly 72 characters', async () => {
+    const res = await request(app)
+      .post('/api/auth/register')
+      .send({
+        name: 'Max Password',
+        email: 'max-password@example.com',
+        password: 'b'.repeat(72),
+      })
+
+    assert.equal(res.status, 201)
+    assert.equal(res.body.data.user.email, 'max-password@example.com')
+  })
+
   await t.test('rejects a wrong password', async () => {
     const res = await request(app)
       .post('/api/auth/login')
