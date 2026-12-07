@@ -28,8 +28,10 @@ export function errorHandler(err, req, res, next) {
     message = 'Invalid JSON body'
   }
 
-  if (statusCode >= 500 && env.nodeEnv !== 'production') {
-    console.error(err)
+  if (statusCode >= 500) {
+    console.error(`${req.method} ${req.originalUrl} failed with an unhandled error:`, err)
+    message = 'Internal server error'
+    errors = undefined
   }
 
   res.status(statusCode).json({
