@@ -1,5 +1,6 @@
 import { NavLink } from 'react-router-dom'
 import type { ComponentType } from 'react'
+import { useAuth } from '../../context/AuthContext'
 
 interface SidebarProps {
   isOpen: boolean
@@ -62,6 +63,9 @@ function navItemClass(isActive: boolean) {
 }
 
 function Sidebar({ isOpen, onClose }: SidebarProps) {
+  const { user } = useAuth()
+  const initial = user?.name.trim().charAt(0).toUpperCase() || 'U'
+
   return (
     <aside
       className={`fixed inset-y-0 left-0 z-40 flex w-64 flex-col bg-slate-900 text-slate-300 transition-transform duration-200 ease-in-out lg:static lg:z-auto lg:translate-x-0 ${
@@ -117,11 +121,11 @@ function Sidebar({ isOpen, onClose }: SidebarProps) {
             aria-hidden="true"
             className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-slate-700 text-sm font-semibold text-white"
           >
-            U
+            {initial}
           </span>
           <div className="min-w-0">
-            <p className="truncate text-sm font-medium text-white">Guest User</p>
-            <p className="truncate text-xs text-slate-400">Signed out</p>
+            <p className="truncate text-sm font-medium text-white">{user?.name ?? 'Guest User'}</p>
+            <p className="truncate text-xs text-slate-400">{user?.email ?? 'Signed out'}</p>
           </div>
         </div>
       </div>

@@ -1,6 +1,7 @@
 import { isRecord } from './isRecord'
 
 const DEFAULT_API_URL = 'http://localhost:5000'
+const REFRESH_PATH = '/api/auth/refresh'
 
 const configuredBaseUrl: string | undefined = import.meta.env.VITE_API_URL
 
@@ -21,6 +22,18 @@ export class ApiError extends Error {
 export interface ApiRequestOptions extends Omit<RequestInit, 'body' | 'headers'> {
   body?: unknown
   headers?: HeadersInit
+  skipAuthRefresh?: boolean
+}
+
+type RefreshResult = 'refreshed' | 'unauthenticated' | 'unavailable'
+
+type SessionExpiredHandler = () => void
+
+let sessionExpiredHandler: SessionExpiredHandler | null = null
+let refreshInFlight: Promise<RefreshResult> | null = null
+
+export function setSessionExpiredHandler(handler: SessionExpiredHandler | null) {
+  sessionExpiredHandler = handler
 }
 
 function extractErrorDetails(payload: unknown): string[] {
@@ -49,8 +62,52 @@ function extractErrorMessage(payload: unknown, status: number): string {
   return 'The request could not be completed. Please try again.'
 }
 
+async function performRefresh(): Promise<RefreshResult> {
+  let response: Response
+
+  try {
+    response = await fetch(`${API_BASE_URL}${REFRESH_PATH}`, {
+      method: 'POST',
+      credentials: 'include',
+      headers: { Accept: 'application/json' },
+    })
+  } catch {
+    return 'unavailable'
+  }
+
+  if (response.status === 401) {
+    sessionExpiredHandler?.()
+    return 'unauthenticated'
+  }
+
+  return response.ok ? 'refreshed' : 'unavailable'
+}
+
+function refreshSession(): Promise<RefreshResult> {
+  if (!refreshInFlight) {
+    refreshInFlight = performRefresh().finally(() => {
+      refreshInFlight = null
+    })
+  }
+
+  return refreshInFlight
+}
+
+function parseResponseBody(responseText: string, status: number): unknown {
+  if (!responseText) return null
+
+  try {
+    return JSON.parse(responseText)
+  } catch {
+    throw new ApiError(
+      'The server returned an unexpected response. Please try again.',
+      status,
+    )
+  }
+}
+
 export async function apiRequest<T>(path: string, options: ApiRequestOptions = {}): Promise<T> {
-  const { body, headers, ...requestOptions } = options
+  const { body, headers, skipAuthRefresh = false, ...requestOptions } = options
   const requestHeaders = new Headers(headers)
   requestHeaders.set('Accept', 'application/json')
 
@@ -58,17 +115,32 @@ export async function apiRequest<T>(path: string, options: ApiRequestOptions = {
     requestHeaders.set('Content-Type', 'application/json')
   }
 
-  let response: Response
+  async function sendRequest(): Promise<Response> {
+    try {
+      return await fetch(`${API_BASE_URL}${path}`, {
+        ...requestOptions,
+        credentials: 'include',
+        headers: requestHeaders,
+        body: body !== undefined ? JSON.stringify(body) : undefined,
+      })
+    } catch {
+      throw new ApiError('Unable to connect to the server. Check your connection and try again.', 0)
+    }
+  }
 
-  try {
-    response = await fetch(`${API_BASE_URL}${path}`, {
-      ...requestOptions,
-      credentials: 'include',
-      headers: requestHeaders,
-      body: body !== undefined ? JSON.stringify(body) : undefined,
-    })
-  } catch {
-    throw new ApiError('Unable to connect to the server. Check your connection and try again.', 0)
+  const canRefresh = !skipAuthRefresh && path !== REFRESH_PATH
+  let response = await sendRequest()
+
+  if (response.status === 401 && canRefresh) {
+    const result = await refreshSession()
+
+    if (result === 'refreshed') {
+      response = await sendRequest()
+
+      if (response.status === 401) {
+        sessionExpiredHandler?.()
+      }
+    }
   }
 
   let responseText: string
@@ -79,18 +151,7 @@ export async function apiRequest<T>(path: string, options: ApiRequestOptions = {
     throw new ApiError('Unable to read the response from the server. Please try again.', 0)
   }
 
-  let payload: unknown = null
-
-  if (responseText) {
-    try {
-      payload = JSON.parse(responseText)
-    } catch {
-      throw new ApiError(
-        'The server returned an unexpected response. Please try again.',
-        response.status,
-      )
-    }
-  }
+  const payload = parseResponseBody(responseText, response.status)
 
   if (!response.ok) {
     throw new ApiError(

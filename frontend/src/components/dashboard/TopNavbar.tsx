@@ -1,9 +1,21 @@
+import { useNavigate } from 'react-router-dom'
+import { useAuth } from '../../context/AuthContext'
+
 interface TopNavbarProps {
   onOpenSidebar: () => void
   title: string
 }
 
 function TopNavbar({ onOpenSidebar, title }: TopNavbarProps) {
+  const navigate = useNavigate()
+  const { user, logout } = useAuth()
+  const initial = user?.name.trim().charAt(0).toUpperCase() || 'U'
+
+  async function handleLogout() {
+    await logout()
+    navigate('/login', { replace: true })
+  }
+
   return (
     <header className="sticky top-0 z-30 border-b border-slate-200 bg-white">
       <div className="flex h-16 items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
@@ -38,17 +50,26 @@ function TopNavbar({ onOpenSidebar, title }: TopNavbarProps) {
             <span className="absolute right-1.5 top-1.5 h-2 w-2 rounded-full bg-rose-500" aria-hidden="true" />
           </button>
 
-          <div className="flex items-center gap-2 border-l border-slate-200 pl-2 sm:pl-4">
+          <div className="flex items-center gap-2 border-l border-slate-200 pl-2 sm:gap-3 sm:pl-4">
             <span
               aria-hidden="true"
               className="flex h-8 w-8 items-center justify-center rounded-full bg-indigo-600 text-xs font-semibold text-white"
             >
-              U
+              {initial}
             </span>
             <div className="hidden text-left sm:block">
-              <p className="text-sm font-medium leading-tight text-slate-900">Guest User</p>
-              <p className="text-xs leading-tight text-slate-500">Signed out</p>
+              <p className="text-sm font-medium leading-tight text-slate-900">
+                {user?.name ?? 'Guest User'}
+              </p>
+              <p className="text-xs leading-tight text-slate-500">{user?.email ?? 'Signed out'}</p>
             </div>
+            <button
+              type="button"
+              onClick={handleLogout}
+              className="rounded-lg px-2.5 py-1.5 text-xs font-medium text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
+            >
+              Sign out
+            </button>
           </div>
         </div>
       </div>

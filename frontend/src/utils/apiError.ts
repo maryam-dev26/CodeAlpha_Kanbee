@@ -6,6 +6,18 @@ export interface RequestErrorInfo {
   isAuthError: boolean
 }
 
+export function getFormErrorMessage(error: unknown): string {
+  if (!(error instanceof ApiError)) {
+    return 'Something went wrong. Please try again.'
+  }
+
+  if (error.details.length > 0) {
+    return `${error.message}: ${error.details.join(' ')}`
+  }
+
+  return error.message
+}
+
 export function getRequestErrorInfo(error: unknown): RequestErrorInfo {
   if (!(error instanceof ApiError)) {
     return {

@@ -1,18 +1,40 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import type { ChangeEvent, FormEvent } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
 import AuthInput from '../../components/auth/AuthInput'
 import AuthLayout from '../../components/auth/AuthLayout'
+import { useAuth } from '../../context/AuthContext'
+import { getFormErrorMessage } from '../../utils/apiError'
+import { isRecord } from '../../utils/isRecord'
 import { validateLogin } from '../../utils/validation'
 import type { AuthErrors } from '../../utils/validation'
 
+function getRedirectPath(state: unknown): string {
+  if (isRecord(state) && typeof state.from === 'string' && state.from) {
+    return state.from
+  }
+
+  return '/projects'
+}
+
 function LoginPage() {
+  const navigate = useNavigate()
+  const location = useLocation()
+  const { login, status } = useAuth()
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [rememberMe, setRememberMe] = useState(false)
   const [showPassword, setShowPassword] = useState(false)
   const [errors, setErrors] = useState<AuthErrors>({})
-  const [formMessage, setFormMessage] = useState('')
+  const [formError, setFormError] = useState('')
+  const [isSubmitting, setIsSubmitting] = useState(false)
+  const redirectPath = getRedirectPath(location.state)
+
+  useEffect(() => {
+    if (status === 'authenticated') {
+      navigate(redirectPath, { replace: true })
+    }
+  }, [status, navigate, redirectPath])
 
   function handleEmailChange(event: ChangeEvent<HTMLInputElement>) {
     setEmail(event.target.value)
@@ -24,18 +46,30 @@ function LoginPage() {
     setErrors((previous) => ({ ...previous, password: undefined }))
   }
 
-  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
 
-    const nextErrors = validateLogin({ email, password })
-    setErrors(nextErrors)
-
-    if (Object.keys(nextErrors).length > 0) {
-      setFormMessage('')
+    if (isSubmitting) {
       return
     }
 
-    setFormMessage('Validation passed. Authentication will be connected in a later task.')
+    const nextErrors = validateLogin({ email, password })
+    setErrors(nextErrors)
+    setFormError('')
+
+    if (Object.keys(nextErrors).length > 0) {
+      return
+    }
+
+    setIsSubmitting(true)
+
+    try {
+      await login({ email: email.trim(), password })
+    } catch (error) {
+      setFormError(getFormErrorMessage(error))
+    } finally {
+      setIsSubmitting(false)
+    }
   }
 
   return (
@@ -92,15 +126,18 @@ function LoginPage() {
           </a>
         </div>
 
-        {formMessage && (
-          <p className="rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-700">{formMessage}</p>
+        {formError && (
+          <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">
+            {formError}
+          </p>
         )}
 
         <button
           type="submit"
-          className="flex w-full items-center justify-center rounded-lg bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-indigo-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-2"
+          disabled={isSubmitting}
+          className="flex w-full items-center justify-center rounded-lg bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-indigo-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60"
         >
-          Sign in
+          {isSubmitting ? 'Signing in...' : 'Sign in'}
         </button>
       </form>
 

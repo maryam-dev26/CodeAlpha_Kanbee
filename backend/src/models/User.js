@@ -27,6 +27,10 @@ const userSchema = new mongoose.Schema(
       maxlength: [72, 'Password cannot exceed 72 characters'],
       select: false,
     },
+    refreshTokenHash: {
+      type: String,
+      select: false,
+    },
   },
   { timestamps: true },
 )
@@ -44,6 +48,7 @@ userSchema.methods.comparePassword = function comparePassword(candidatePassword)
 userSchema.methods.toJSON = function toJSON() {
   const user = this.toObject()
   delete user.password
+  delete user.refreshTokenHash
   return user
 }
 

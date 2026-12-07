@@ -7,7 +7,19 @@ import { MongoMemoryServer } from 'mongodb-memory-server'
 process.env.NODE_ENV = 'test'
 process.env.JWT_ACCESS_SECRET = 'test-only-secret-not-for-production-0123456789'
 process.env.JWT_ACCESS_EXPIRES_IN = '15m'
+process.env.JWT_REFRESH_SECRET = 'test-only-refresh-secret-not-for-production-9876543210'
+process.env.JWT_REFRESH_EXPIRES_IN = '7d'
 process.env.CLIENT_URL = 'http://localhost:5173'
+
+function findSetCookie(res, name) {
+  const cookies = res.headers['set-cookie'] || []
+  return cookies.find((cookie) => cookie.startsWith(`${name}=`)) || null
+}
+
+function readCookie(res, name) {
+  const header = findSetCookie(res, name)
+  return header ? header.split(';')[0] : null
+}
 
 let mongo
 let app
@@ -49,6 +61,17 @@ test('Kanbee backend end-to-end', async (t) => {
     assert.equal(res.body.data.status, 'ok')
   })
 
+  await t.test('allows credentialed requests from the configured client origin', async () => {
+    const res = await request(app)
+      .options('/api/projects')
+      .set('Origin', 'http://localhost:5173')
+      .set('Access-Control-Request-Method', 'POST')
+
+    assert.equal(res.status, 204)
+    assert.equal(res.headers['access-control-allow-origin'], 'http://localhost:5173')
+    assert.equal(res.headers['access-control-allow-credentials'], 'true')
+  })
+
   await t.test('protected routes reject unauthenticated requests', async () => {
     const res = await request(app).get('/api/projects')
     assert.equal(res.status, 401)
@@ -67,6 +90,17 @@ test('Kanbee backend end-to-end', async (t) => {
     assert.equal(res.body.data.user.password, undefined)
     assert.ok(res.headers['set-cookie'])
     assert.match(res.headers['set-cookie'].join(';'), /HttpOnly/i)
+
+    const accessCookie = findSetCookie(res, 'accessToken')
+    const refreshCookie = findSetCookie(res, 'refreshToken')
+    assert.ok(accessCookie)
+    assert.ok(refreshCookie)
+    assert.match(accessCookie, /SameSite=Lax/i)
+    assert.match(refreshCookie, /SameSite=Lax/i)
+    assert.match(refreshCookie, /Path=\/api\/auth/i)
+    assert.doesNotMatch(accessCookie, /Secure/i)
+    assert.doesNotMatch(refreshCookie, /Secure/i)
+
     userA = res.body.data.user
 
     const stored = await User.findById(userA._id).select('+password')
@@ -315,12 +349,73 @@ test('Kanbee backend end-to-end', async (t) => {
     assert.equal(res.status, 400)
   })
 
-  await t.test('logs out and clears the session cookie', async () => {
+  await t.test('rejects a refresh request without a refresh cookie', async () => {
+    const res = await request(app).post('/api/auth/refresh')
+    assert.equal(res.status, 401)
+    assert.equal(res.body.success, false)
+  })
+
+  await t.test('rejects a malformed refresh token and clears cookies', async () => {
+    const res = await request(app)
+      .post('/api/auth/refresh')
+      .set('Cookie', 'refreshToken=not-a-real-token')
+
+    assert.equal(res.status, 401)
+    assert.equal(res.body.success, false)
+    assert.ok(findSetCookie(res, 'accessToken'))
+    assert.ok(findSetCookie(res, 'refreshToken'))
+  })
+
+  await t.test('refreshes an expired access session and rotates the refresh token', async () => {
+    const loginRes = await agentA
+      .post('/api/auth/login')
+      .send({ email: 'alice@example.com', password: 'supersecret1' })
+    assert.equal(loginRes.status, 200)
+
+    const previousRefreshToken = readCookie(loginRes, 'refreshToken')
+    assert.ok(previousRefreshToken)
+
+    const refreshRes = await agentA.post('/api/auth/refresh')
+    assert.equal(refreshRes.status, 200)
+    assert.equal(refreshRes.body.data.user.email, 'alice@example.com')
+
+    const nextRefreshToken = readCookie(refreshRes, 'refreshToken')
+    assert.ok(nextRefreshToken)
+    assert.notEqual(nextRefreshToken, previousRefreshToken)
+
+    const meRes = await agentA.get('/api/auth/me')
+    assert.equal(meRes.status, 200)
+    assert.equal(meRes.body.data.user.email, 'alice@example.com')
+
+    const created = await agentA
+      .post('/api/projects')
+      .send({ name: 'Project after refresh' })
+    assert.equal(created.status, 201)
+
+    const list = await agentA.get('/api/projects')
+    assert.equal(list.status, 200)
+    assert.ok(
+      list.body.data.projects.some((project) => project.name === 'Project after refresh'),
+    )
+
+    const replayRes = await request(app)
+      .post('/api/auth/refresh')
+      .set('Cookie', previousRefreshToken)
+    assert.equal(replayRes.status, 401)
+  })
+
+  await t.test('logs out and invalidates the refresh session', async () => {
     const logoutRes = await agentA.post('/api/auth/logout')
     assert.equal(logoutRes.status, 200)
 
     const meRes = await agentA.get('/api/auth/me')
     assert.equal(meRes.status, 401)
+
+    const refreshRes = await agentA.post('/api/auth/refresh')
+    assert.equal(refreshRes.status, 401)
+
+    const stored = await User.findById(userA._id).select('+refreshTokenHash')
+    assert.equal(stored.refreshTokenHash, undefined)
   })
 
   await t.test('actual server entry point starts and serves health', async () => {

@@ -3,14 +3,34 @@ import { AppError } from '../utils/AppError.js'
 import { asyncHandler } from '../utils/asyncHandler.js'
 import {
   ACCESS_COOKIE_NAME,
+  REFRESH_COOKIE_NAME,
   accessCookieOptions,
   clearAccessCookieOptions,
+  clearRefreshCookieOptions,
+  refreshCookieOptions,
 } from '../utils/cookie.js'
-import { signAccessToken } from '../utils/token.js'
+import {
+  hashToken,
+  signAccessToken,
+  signRefreshToken,
+  tokensMatch,
+  verifyRefreshToken,
+} from '../utils/token.js'
 
-function issueSession(res, user) {
-  const token = signAccessToken(user._id)
-  res.cookie(ACCESS_COOKIE_NAME, token, accessCookieOptions())
+async function issueSession(res, user) {
+  const accessToken = signAccessToken(user._id)
+  const refreshToken = signRefreshToken(user._id)
+
+  user.refreshTokenHash = hashToken(refreshToken)
+  await user.save({ validateBeforeSave: false })
+
+  res.cookie(ACCESS_COOKIE_NAME, accessToken, accessCookieOptions())
+  res.cookie(REFRESH_COOKIE_NAME, refreshToken, refreshCookieOptions())
+}
+
+function clearSessionCookies(res) {
+  res.clearCookie(ACCESS_COOKIE_NAME, clearAccessCookieOptions())
+  res.clearCookie(REFRESH_COOKIE_NAME, clearRefreshCookieOptions())
 }
 
 export const register = asyncHandler(async (req, res) => {
@@ -41,7 +61,7 @@ export const register = asyncHandler(async (req, res) => {
     password,
   })
 
-  issueSession(res, user)
+  await issueSession(res, user)
 
   res.status(201).json({
     success: true,
@@ -68,7 +88,7 @@ export const login = asyncHandler(async (req, res) => {
     throw new AppError('Invalid email or password', 401)
   }
 
-  issueSession(res, user)
+  await issueSession(res, user)
   user.password = undefined
 
   res.status(200).json({
@@ -77,8 +97,49 @@ export const login = asyncHandler(async (req, res) => {
   })
 })
 
+export const refresh = asyncHandler(async (req, res) => {
+  const token = req.cookies?.[REFRESH_COOKIE_NAME]
+
+  if (!token) {
+    throw new AppError('Not authenticated', 401)
+  }
+
+  let payload
+  try {
+    payload = verifyRefreshToken(token)
+  } catch {
+    clearSessionCookies(res)
+    throw new AppError('Invalid or expired session', 401)
+  }
+
+  const user = await User.findById(payload.sub).select('+refreshTokenHash')
+
+  if (!user || !tokensMatch(user.refreshTokenHash, token)) {
+    clearSessionCookies(res)
+    throw new AppError('Invalid or expired session', 401)
+  }
+
+  await issueSession(res, user)
+
+  res.status(200).json({
+    success: true,
+    data: { user },
+  })
+})
+
 export const logout = asyncHandler(async (req, res) => {
-  res.clearCookie(ACCESS_COOKIE_NAME, clearAccessCookieOptions())
+  const token = req.cookies?.[REFRESH_COOKIE_NAME]
+
+  if (token) {
+    try {
+      const payload = verifyRefreshToken(token)
+      await User.updateOne({ _id: payload.sub }, { $unset: { refreshTokenHash: 1 } })
+    } catch {
+      // The refresh token is already invalid, so there is no session to revoke.
+    }
+  }
+
+  clearSessionCookies(res)
 
   res.status(200).json({
     success: true,

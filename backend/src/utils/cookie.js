@@ -1,6 +1,9 @@
 import { env } from '../config/env.js'
 
 export const ACCESS_COOKIE_NAME = 'accessToken'
+export const REFRESH_COOKIE_NAME = 'refreshToken'
+
+const REFRESH_COOKIE_PATH = '/api/auth'
 
 function durationToMs(value) {
   const match = /^(\d+)([smhd])$/.exec(String(value).trim())
@@ -10,11 +13,17 @@ function durationToMs(value) {
   return amount * unitMs[match[2]]
 }
 
-export function accessCookieOptions() {
+function baseCookieOptions() {
   return {
     httpOnly: true,
     secure: env.isProduction,
     sameSite: env.isProduction ? 'none' : 'lax',
+  }
+}
+
+export function accessCookieOptions() {
+  return {
+    ...baseCookieOptions(),
     maxAge: durationToMs(env.jwtAccessExpiresIn),
     path: '/',
   }
@@ -22,9 +31,22 @@ export function accessCookieOptions() {
 
 export function clearAccessCookieOptions() {
   return {
-    httpOnly: true,
-    secure: env.isProduction,
-    sameSite: env.isProduction ? 'none' : 'lax',
+    ...baseCookieOptions(),
     path: '/',
+  }
+}
+
+export function refreshCookieOptions() {
+  return {
+    ...baseCookieOptions(),
+    maxAge: durationToMs(env.jwtRefreshExpiresIn),
+    path: REFRESH_COOKIE_PATH,
+  }
+}
+
+export function clearRefreshCookieOptions() {
+  return {
+    ...baseCookieOptions(),
+    path: REFRESH_COOKIE_PATH,
   }
 }
