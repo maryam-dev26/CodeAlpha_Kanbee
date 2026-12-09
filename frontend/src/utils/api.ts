@@ -1,11 +1,17 @@
 import { isRecord } from './isRecord'
 
-const DEFAULT_API_URL = 'http://localhost:5000'
+const DEV_API_URL = 'http://localhost:5000'
 const REFRESH_PATH = '/api/auth/refresh'
 
 const configuredBaseUrl: string | undefined = import.meta.env.VITE_API_URL
 
-export const API_BASE_URL = (configuredBaseUrl?.trim() || DEFAULT_API_URL).replace(/\/+$/, '')
+if (!configuredBaseUrl?.trim() && !import.meta.env.DEV) {
+  throw new Error('VITE_API_URL must be set for production builds')
+}
+
+export const API_BASE_URL = (
+  configuredBaseUrl?.trim() || (import.meta.env.DEV ? DEV_API_URL : '')
+).replace(/\/+$/, '')
 
 export class ApiError extends Error {
   readonly status: number

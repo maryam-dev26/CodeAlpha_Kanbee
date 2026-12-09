@@ -14,10 +14,7 @@ export function maskMongoUri(uri) {
 
 function connectionHint(uri) {
   return [
-    `Could not connect to MongoDB at ${maskMongoUri(uri)}`,
-    '  - For the repo-local dev database, run "npm run db:dev" in another terminal first',
-    '  - For an existing MongoDB, make sure it is running and MONGODB_URI in backend/.env is correct',
-    '  - For Atlas, make sure the database user has read/write access to this database',
+    `Could not connect to MongoDB at ${maskMongoUri(uri)}`
   ].join('\n')
 }
 

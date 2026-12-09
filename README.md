@@ -76,6 +76,17 @@ The app runs on `http://localhost:5173` by default.
 
 See `backend/.env.example` and `frontend/.env.example`.
 
+## Deployment Notes
+
+- Backend (Render): set `NODE_ENV=production`, `MONGODB_URI` (Atlas), both JWT
+  secrets, and `CLIENT_URL` to the exact Vercel origin (no trailing slash).
+- Frontend (Vercel): set `VITE_API_URL` to the Render API URL.
+- Cross-site cookies: when the frontend and API are on different domains, session
+  cookies are third-party cookies. Safari (and some Chrome configurations) block
+  these, which can break login. The simplest mitigation is to proxy `/api` from
+  Vercel to Render with a rewrite and set `VITE_API_URL` to the Vercel origin, so
+  the cookies become first-party.
+
 ## API Overview
 
 | Method | Endpoint | Description |

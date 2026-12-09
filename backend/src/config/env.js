@@ -5,6 +5,10 @@ dotenv.config()
 const nodeEnv = process.env.NODE_ENV || 'development'
 const isProduction = nodeEnv === 'production'
 
+if (isProduction && !process.env.MONGODB_URI) {
+  throw new Error('MONGODB_URI must be set in production')
+}
+
 if (isProduction && !process.env.JWT_ACCESS_SECRET) {
   throw new Error('JWT_ACCESS_SECRET must be set in production')
 }
