@@ -49,6 +49,18 @@ npm run dev
 The API listens on `http://localhost:5000` by default. Health check:
 `GET /api/health`.
 
+If no local MongoDB is running, start the repo-local development database in a
+separate terminal before starting the API:
+
+```bash
+npm run db:dev
+```
+
+It listens on `mongodb://127.0.0.1:27017/kanbee` and keeps its data in
+`backend/.mongo-data`. The API must use a MongoDB user that has read/write access
+to the database named in `MONGODB_URI`; otherwise authentication requests fail
+with an Atlas/MongoDB authorization error.
+
 ### Frontend
 
 ```bash
@@ -71,7 +83,8 @@ See `backend/.env.example` and `frontend/.env.example`.
 | GET | `/api/health` | Health check |
 | POST | `/api/auth/register` | Register a user |
 | POST | `/api/auth/login` | Log in a user |
-| POST | `/api/auth/logout` | Log out a user |
+| POST | `/api/auth/refresh` | Rotate the refresh session and issue a new access token |
+| POST | `/api/auth/logout` | Log out a user and revoke the refresh session |
 | GET | `/api/auth/me` | Get the current user |
 | POST | `/api/projects` | Create a project |
 | GET | `/api/projects` | List the current user's projects |
