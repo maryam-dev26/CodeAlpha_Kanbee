@@ -7,7 +7,7 @@
   "main": "src/server.js",
   "scripts": {
     "start": "node src/server.js",
-    "dev": "node --watch src/server.js",
+    "dev": "node --watch-path=./src src/server.js",
     "db:dev": "node scripts/dev-db.js",
     "test": "node --test"
   },
