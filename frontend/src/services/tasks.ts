@@ -5,13 +5,15 @@ import type { Task, TaskPriority, TaskStatus } from '../types/task'
 
 const UNEXPECTED_RESPONSE_MESSAGE = 'The server returned an unexpected response. Please try again.'
 
-export interface CreateTaskInput {
+export interface TaskInput {
   title: string
   description: string
   status: TaskStatus
   priority: TaskPriority
   dueDate: string | null
 }
+
+export type CreateTaskInput = TaskInput
 
 function parseTaskStatus(value: unknown): TaskStatus {
   return TASK_STATUSES.includes(value as TaskStatus) ? (value as TaskStatus) : 'todo'
@@ -63,13 +65,28 @@ function parseTaskPayload(payload: unknown): Task {
   return parseTask(data.task)
 }
 
-export async function createTask(projectId: string, input: CreateTaskInput): Promise<Task> {
+export async function createTask(projectId: string, input: TaskInput): Promise<Task> {
   const payload = await apiRequest<unknown>('/api/tasks', {
     method: 'POST',
     body: { ...input, project: projectId },
   })
 
   return parseTaskPayload(payload)
+}
+
+export async function updateTask(taskId: string, input: TaskInput): Promise<Task> {
+  const payload = await apiRequest<unknown>(`/api/tasks/${encodeURIComponent(taskId)}`, {
+    method: 'PATCH',
+    body: input,
+  })
+
+  return parseTaskPayload(payload)
+}
+
+export async function deleteTask(taskId: string): Promise<void> {
+  await apiRequest<unknown>(`/api/tasks/${encodeURIComponent(taskId)}`, {
+    method: 'DELETE',
+  })
 }
 
 export async function fetchProjectTasks(projectId: string): Promise<Task[]> {

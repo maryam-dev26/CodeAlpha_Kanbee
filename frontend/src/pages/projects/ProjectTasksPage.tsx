@@ -1,11 +1,14 @@
 import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import DashboardLayout from '../../components/dashboard/DashboardLayout'
-import CreateTaskModal from '../../components/tasks/CreateTaskModal'
+import DeleteTaskDialog from '../../components/tasks/DeleteTaskDialog'
 import TaskCard from '../../components/tasks/TaskCard'
+import TaskFormModal from '../../components/tasks/TaskFormModal'
+import type { TaskFormMode } from '../../components/tasks/TaskFormModal'
 import { fetchProject } from '../../services/projects'
-import { fetchProjectTasks } from '../../services/tasks'
+import { deleteTask, fetchProjectTasks } from '../../services/tasks'
 import { getRequestErrorInfo } from '../../utils/apiError'
+import type { RequestErrorInfo } from '../../utils/apiError'
 import type { Project } from '../../types/project'
 import type { Task } from '../../types/task'
 
@@ -68,6 +71,10 @@ function ProjectTasksPage() {
   const [loadError, setLoadError] = useState<string | null>(null)
   const [reloadToken, setReloadToken] = useState(0)
   const [isCreateOpen, setIsCreateOpen] = useState(false)
+  const [editingTask, setEditingTask] = useState<Task | null>(null)
+  const [taskToDelete, setTaskToDelete] = useState<Task | null>(null)
+  const [isDeleting, setIsDeleting] = useState(false)
+  const [deleteError, setDeleteError] = useState<RequestErrorInfo | null>(null)
   const [successMessage, setSuccessMessage] = useState('')
 
   useEffect(() => {
@@ -114,9 +121,59 @@ function ProjectTasksPage() {
     }
   }, [projectId, reloadToken])
 
-  function handleTaskCreated(task: Task) {
-    setTasks((previous) => [task, ...previous])
-    setSuccessMessage(`Task “${task.title}” was created successfully.`)
+  function handleTaskSaved(task: Task, mode: TaskFormMode) {
+    if (mode === 'edit') {
+      setTasks((previous) => previous.map((item) => (item.id === task.id ? task : item)))
+      setSuccessMessage(`Task “${task.title}” was updated successfully.`)
+    } else {
+      setTasks((previous) => [task, ...previous])
+      setSuccessMessage(`Task “${task.title}” was created successfully.`)
+    }
+  }
+
+  function handleEditTask(task: Task) {
+    setIsCreateOpen(false)
+    setEditingTask(task)
+  }
+
+  function handleDeleteRequest(task: Task) {
+    setDeleteError(null)
+    setTaskToDelete(task)
+  }
+
+  function handleDeleteClose() {
+    if (isDeleting) {
+      return
+    }
+
+    setTaskToDelete(null)
+    setDeleteError(null)
+  }
+
+  async function handleDeleteConfirm() {
+    if (!taskToDelete || isDeleting) {
+      return
+    }
+
+    const task = taskToDelete
+    setIsDeleting(true)
+    setDeleteError(null)
+
+    try {
+      await deleteTask(task.id)
+      setTasks((previous) => previous.filter((item) => item.id !== task.id))
+      setSuccessMessage(`Task “${task.title}” was deleted successfully.`)
+      setTaskToDelete(null)
+    } catch (error) {
+      setDeleteError(getRequestErrorInfo(error))
+    } finally {
+      setIsDeleting(false)
+    }
+  }
+
+  function closeTaskForm() {
+    setIsCreateOpen(false)
+    setEditingTask(null)
   }
 
   return (
@@ -224,16 +281,33 @@ function ProjectTasksPage() {
             ) : (
               <div className="mt-6 grid grid-cols-1 gap-4 md:grid-cols-2">
                 {tasks.map((task) => (
-                  <TaskCard key={task.id} task={task} />
+                  <TaskCard
+                    key={task.id}
+                    task={task}
+                    onEdit={handleEditTask}
+                    onDelete={handleDeleteRequest}
+                  />
                 ))}
               </div>
             )}
 
-            {isCreateOpen && (
-              <CreateTaskModal
+            {(isCreateOpen || editingTask) && (
+              <TaskFormModal
+                key={editingTask?.id ?? 'create-task'}
                 projectId={project.id}
-                onClose={() => setIsCreateOpen(false)}
-                onCreated={handleTaskCreated}
+                task={editingTask ?? undefined}
+                onClose={closeTaskForm}
+                onSaved={handleTaskSaved}
+              />
+            )}
+
+            {taskToDelete && (
+              <DeleteTaskDialog
+                taskTitle={taskToDelete.title}
+                isDeleting={isDeleting}
+                error={deleteError}
+                onClose={handleDeleteClose}
+                onConfirm={handleDeleteConfirm}
               />
             )}
           </>

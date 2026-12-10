@@ -4,7 +4,7 @@ import { Link } from 'react-router-dom'
 import TextAreaField from '../ui/TextAreaField'
 import TextField from '../ui/TextField'
 import SelectField from '../ui/SelectField'
-import { createTask } from '../../services/tasks'
+import { createTask, updateTask } from '../../services/tasks'
 import { getRequestErrorInfo } from '../../utils/apiError'
 import type { RequestErrorInfo } from '../../utils/apiError'
 import {
@@ -28,22 +28,40 @@ const PRIORITY_OPTIONS: { value: TaskPriority; label: string }[] = [
   { value: 'high', label: 'High' },
 ]
 
-interface CreateTaskModalProps {
-  projectId: string
-  onClose: () => void
-  onCreated: (task: Task) => void
+export type TaskFormMode = 'create' | 'edit'
+
+function toDateInputValue(value: string | null): string {
+  if (!value) {
+    return ''
+  }
+
+  const date = new Date(value)
+
+  if (Number.isNaN(date.getTime())) {
+    return value.slice(0, 10)
+  }
+
+  return date.toISOString().slice(0, 10)
 }
 
-function CreateTaskModal({ projectId, onClose, onCreated }: CreateTaskModalProps) {
+interface TaskFormModalProps {
+  projectId: string
+  task?: Task
+  onClose: () => void
+  onSaved: (task: Task, mode: TaskFormMode) => void
+}
+
+function TaskFormModal({ projectId, task, onClose, onSaved }: TaskFormModalProps) {
+  const isEditing = Boolean(task)
   const titleInputRef = useRef<HTMLInputElement>(null)
   const descriptionInputRef = useRef<HTMLTextAreaElement>(null)
   const dueDateInputRef = useRef<HTMLInputElement>(null)
 
-  const [title, setTitle] = useState('')
-  const [description, setDescription] = useState('')
-  const [status, setStatus] = useState<TaskStatus>('todo')
-  const [priority, setPriority] = useState<TaskPriority>('medium')
-  const [dueDate, setDueDate] = useState('')
+  const [title, setTitle] = useState(task?.title ?? '')
+  const [description, setDescription] = useState(task?.description ?? '')
+  const [status, setStatus] = useState<TaskStatus>(task?.status ?? 'todo')
+  const [priority, setPriority] = useState<TaskPriority>(task?.priority ?? 'medium')
+  const [dueDate, setDueDate] = useState(toDateInputValue(task?.dueDate ?? null))
   const [errors, setErrors] = useState<TaskErrors>({})
   const [requestError, setRequestError] = useState<RequestErrorInfo | null>(null)
   const [isSubmitting, setIsSubmitting] = useState(false)
@@ -126,15 +144,18 @@ function CreateTaskModal({ projectId, onClose, onCreated }: CreateTaskModalProps
 
     try {
       const normalized = normalizeTaskValues(values)
-      const task = await createTask(projectId, {
+      const input = {
         title: normalized.title,
         description: normalized.description,
         status: normalized.status,
         priority: normalized.priority,
         dueDate: normalized.dueDate || null,
-      })
+      }
+      const savedTask = task
+        ? await updateTask(task.id, input)
+        : await createTask(projectId, input)
 
-      onCreated(task)
+      onSaved(savedTask, task ? 'edit' : 'create')
       onClose()
     } catch (error) {
       setRequestError(getRequestErrorInfo(error))
@@ -151,16 +172,18 @@ function CreateTaskModal({ projectId, onClose, onCreated }: CreateTaskModalProps
       <div
         role="dialog"
         aria-modal="true"
-        aria-labelledby="create-task-heading"
+        aria-labelledby="task-form-heading"
         className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-t-2xl border border-slate-200 bg-white shadow-xl sm:rounded-2xl"
       >
         <div className="flex items-start justify-between gap-4 border-b border-slate-200 px-6 py-5">
           <div>
-            <h2 id="create-task-heading" className="text-lg font-semibold text-slate-900">
-              Create task
+            <h2 id="task-form-heading" className="text-lg font-semibold text-slate-900">
+              {isEditing ? 'Edit task' : 'Create task'}
             </h2>
             <p className="mt-1 text-sm text-slate-500">
-              Add a task to this project and track its progress.
+              {isEditing
+                ? 'Update this task and save your changes.'
+                : 'Add a task to this project and track its progress.'}
             </p>
           </div>
 
@@ -168,7 +191,7 @@ function CreateTaskModal({ projectId, onClose, onCreated }: CreateTaskModalProps
             type="button"
             onClick={onClose}
             disabled={isSubmitting}
-            aria-label="Close create task dialog"
+            aria-label="Close task dialog"
             className="rounded-lg p-1.5 text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 disabled:cursor-not-allowed disabled:opacity-60"
           >
             <svg
@@ -307,7 +330,13 @@ function CreateTaskModal({ projectId, onClose, onCreated }: CreateTaskModalProps
                   <path strokeLinecap="round" d="M21 12a9 9 0 0 0-9-9" />
                 </svg>
               )}
-              {isSubmitting ? 'Creating task...' : 'Create task'}
+              {isSubmitting
+                ? isEditing
+                  ? 'Saving changes...'
+                  : 'Creating task...'
+                : isEditing
+                  ? 'Save changes'
+                  : 'Create task'}
             </button>
           </div>
         </form>
@@ -316,4 +345,4 @@ function CreateTaskModal({ projectId, onClose, onCreated }: CreateTaskModalProps
   )
 }
 
-export default CreateTaskModal
+export default TaskFormModal

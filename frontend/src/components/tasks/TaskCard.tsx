@@ -34,9 +34,11 @@ function formatDate(value: string, timeZone?: string): string {
 
 interface TaskCardProps {
   task: Task
+  onEdit: (task: Task) => void
+  onDelete: (task: Task) => void
 }
 
-function TaskCard({ task }: TaskCardProps) {
+function TaskCard({ task, onEdit, onDelete }: TaskCardProps) {
   const status = STATUS_META[task.status]
   const priority = PRIORITY_META[task.priority]
   const dueLabel = task.dueDate ? formatDate(task.dueDate, 'UTC') : ''
@@ -79,6 +81,53 @@ function TaskCard({ task }: TaskCardProps) {
             Created <time dateTime={task.createdAt}>{createdLabel}</time>
           </span>
         )}
+      </div>
+
+      <div className="mt-4 flex items-center justify-end gap-2 border-t border-slate-100 pt-3">
+        <button
+          type="button"
+          onClick={() => onEdit(task)}
+          aria-label={`Edit ${task.title}`}
+          className="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-semibold text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
+        >
+          <svg
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.8"
+            aria-hidden="true"
+            className="h-4 w-4"
+          >
+            <path strokeLinecap="round" strokeLinejoin="round" d="M4 20h4l10-10-4-4L4 16v4Z" />
+            <path strokeLinecap="round" strokeLinejoin="round" d="m13.5 6.5 4 4" />
+          </svg>
+          Edit
+        </button>
+
+        <button
+          type="button"
+          onClick={() => onDelete(task)}
+          aria-label={`Delete ${task.title}`}
+          className="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-semibold text-rose-600 transition-colors hover:bg-rose-50 hover:text-rose-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-rose-500"
+        >
+          <svg
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.8"
+            aria-hidden="true"
+            className="h-4 w-4"
+          >
+            <path strokeLinecap="round" strokeLinejoin="round" d="M4 7h16" />
+            <path strokeLinecap="round" strokeLinejoin="round" d="M9 7V5h6v2" />
+            <path
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              d="M6 7l1 13h10l1-13M10 11v5M14 11v5"
+            />
+          </svg>
+          Delete
+        </button>
       </div>
     </article>
   )

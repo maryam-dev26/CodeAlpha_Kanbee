@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { createTask, fetchProjectTasks } from '../src/services/tasks'
+import { createTask, deleteTask, fetchProjectTasks, updateTask } from '../src/services/tasks'
 import { normalizeTaskValues, validateTask } from '../src/utils/validation'
 import type { TaskValues } from '../src/utils/validation'
 
@@ -111,5 +111,64 @@ describe('task service', () => {
       dueDate: '2026-12-10',
     })
     expect(task.id).toBe('task-1')
+  })
+
+  it('updates a task without sending the project id', async () => {
+    const fetchMock = vi.fn().mockResolvedValueOnce(
+      jsonResponse(200, {
+        success: true,
+        data: {
+          task: makeTaskBody({
+            title: 'Updated title',
+            status: 'done',
+            priority: 'high',
+            dueDate: '2026-12-20T00:00:00.000Z',
+          }),
+        },
+      }),
+    )
+    vi.stubGlobal('fetch', fetchMock)
+
+    const task = await updateTask('task-1', {
+      title: 'Updated title',
+      description: 'Updated details',
+      status: 'done',
+      priority: 'high',
+      dueDate: '2026-12-20',
+    })
+
+    expect(String(fetchMock.mock.calls[0][0])).toContain('/api/tasks/task-1')
+    expect(fetchMock.mock.calls[0][1]).toMatchObject({ method: 'PATCH' })
+    const body = JSON.parse(String((fetchMock.mock.calls[0][1] as RequestInit).body))
+    expect(body).toMatchObject({
+      title: 'Updated title',
+      description: 'Updated details',
+      status: 'done',
+      priority: 'high',
+      dueDate: '2026-12-20',
+    })
+    expect(body).not.toHaveProperty('project')
+    expect(task).toMatchObject({
+      title: 'Updated title',
+      status: 'done',
+      priority: 'high',
+      dueDate: '2026-12-20T00:00:00.000Z',
+    })
+  })
+
+  it('deletes a task by id', async () => {
+    const fetchMock = vi.fn().mockResolvedValueOnce(
+      jsonResponse(200, {
+        success: true,
+        message: 'Task deleted',
+        data: { id: 'task-1' },
+      }),
+    )
+    vi.stubGlobal('fetch', fetchMock)
+
+    await deleteTask('task-1')
+
+    expect(String(fetchMock.mock.calls[0][0])).toContain('/api/tasks/task-1')
+    expect(fetchMock.mock.calls[0][1]).toMatchObject({ method: 'DELETE' })
   })
 })
