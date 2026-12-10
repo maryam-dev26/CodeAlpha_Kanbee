@@ -1,3 +1,5 @@
+import type { TaskPriority, TaskStatus } from '../types/task'
+
 export type AuthField = 'name' | 'email' | 'password' | 'confirmPassword'
 
 export type AuthErrors = Partial<Record<AuthField, string>>
@@ -26,6 +28,22 @@ export interface ProjectValues {
 export const PROJECT_NAME_MIN_LENGTH = 2
 export const PROJECT_NAME_MAX_LENGTH = 100
 export const PROJECT_DESCRIPTION_MAX_LENGTH = 1000
+
+export type TaskField = 'title' | 'description' | 'dueDate'
+
+export type TaskErrors = Partial<Record<TaskField, string>>
+
+export interface TaskValues {
+  title: string
+  description: string
+  status: TaskStatus
+  priority: TaskPriority
+  dueDate: string
+}
+
+export const TASK_TITLE_MIN_LENGTH = 2
+export const TASK_TITLE_MAX_LENGTH = 150
+export const TASK_DESCRIPTION_MAX_LENGTH = 1000
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
@@ -117,6 +135,39 @@ export function validateProject(values: ProjectValues): ProjectErrors {
 
   if (values.description.trim().length > PROJECT_DESCRIPTION_MAX_LENGTH) {
     errors.description = `Description cannot exceed ${PROJECT_DESCRIPTION_MAX_LENGTH} characters.`
+  }
+
+  return errors
+}
+
+export function normalizeTaskValues(values: TaskValues): TaskValues {
+  return {
+    title: values.title.trim(),
+    description: values.description.trim(),
+    status: values.status,
+    priority: values.priority,
+    dueDate: values.dueDate.trim(),
+  }
+}
+
+export function validateTask(values: TaskValues): TaskErrors {
+  const errors: TaskErrors = {}
+  const title = values.title.trim()
+
+  if (!title) {
+    errors.title = 'Task title is required.'
+  } else if (title.length < TASK_TITLE_MIN_LENGTH) {
+    errors.title = `Task title must be at least ${TASK_TITLE_MIN_LENGTH} characters.`
+  } else if (title.length > TASK_TITLE_MAX_LENGTH) {
+    errors.title = `Task title cannot exceed ${TASK_TITLE_MAX_LENGTH} characters.`
+  }
+
+  if (values.description.trim().length > TASK_DESCRIPTION_MAX_LENGTH) {
+    errors.description = `Description cannot exceed ${TASK_DESCRIPTION_MAX_LENGTH} characters.`
+  }
+
+  if (values.dueDate.trim() && Number.isNaN(new Date(values.dueDate.trim()).getTime())) {
+    errors.dueDate = 'Enter a valid due date.'
   }
 
   return errors

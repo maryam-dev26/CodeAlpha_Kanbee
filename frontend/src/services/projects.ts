@@ -37,6 +37,16 @@ export async function createProject(input: CreateProjectInput): Promise<Project>
   return parseProject(data.project)
 }
 
+function parseProjectPayload(payload: unknown): Project {
+  const data = isRecord(payload) ? payload.data : null
+
+  if (!isRecord(data)) {
+    throw new ApiError(UNEXPECTED_RESPONSE_MESSAGE, 0)
+  }
+
+  return parseProject(data.project)
+}
+
 export async function fetchProjects(): Promise<Project[]> {
   const payload = await apiRequest<unknown>('/api/projects')
   const data = isRecord(payload) ? payload.data : null
@@ -46,4 +56,9 @@ export async function fetchProjects(): Promise<Project[]> {
   }
 
   return data.projects.map(parseProject)
+}
+
+export async function fetchProject(projectId: string): Promise<Project> {
+  const payload = await apiRequest<unknown>(`/api/projects/${encodeURIComponent(projectId)}`)
+  return parseProjectPayload(payload)
 }

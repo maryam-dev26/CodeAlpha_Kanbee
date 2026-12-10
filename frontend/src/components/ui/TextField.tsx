@@ -5,7 +5,7 @@ import { controlClassName } from './fieldStyles'
 interface TextFieldProps {
   id: string
   label: string
-  type?: 'text' | 'email' | 'password'
+  type?: 'text' | 'email' | 'password' | 'date'
   value: string
   onChange: (event: ChangeEvent<HTMLInputElement>) => void
   placeholder?: string
@@ -16,6 +16,7 @@ interface TextFieldProps {
   maxLength?: number
   hint?: ReactNode
   trailing?: ReactNode
+  autoFocus?: boolean
   inputRef?: Ref<HTMLInputElement>
 }
 
@@ -33,6 +34,7 @@ function TextField({
   maxLength,
   hint,
   trailing,
+  autoFocus = false,
   inputRef,
 }: TextFieldProps) {
   const errorId = `${id}-error`
@@ -57,6 +59,7 @@ function TextField({
           placeholder={placeholder}
           autoComplete={autoComplete}
           maxLength={maxLength}
+          autoFocus={autoFocus}
           required={required}
           aria-required={required || undefined}
           aria-invalid={Boolean(error)}

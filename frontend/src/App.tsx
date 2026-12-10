@@ -5,6 +5,7 @@ import LoginPage from './pages/auth/LoginPage'
 import RegisterPage from './pages/auth/RegisterPage'
 import DashboardPage from './pages/dashboard/DashboardPage'
 import CreateProjectPage from './pages/projects/CreateProjectPage'
+import ProjectTasksPage from './pages/projects/ProjectTasksPage'
 import ProjectsPage from './pages/projects/ProjectsPage'
 import LandingPage from './pages/public/LandingPage'
 
@@ -37,6 +38,14 @@ function App() {
             element={
               <ProtectedRoute>
                 <CreateProjectPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/projects/:projectId"
+            element={
+              <ProtectedRoute>
+                <ProjectTasksPage />
               </ProtectedRoute>
             }
           />

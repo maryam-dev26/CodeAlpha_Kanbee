@@ -1,3 +1,4 @@
+import { Link } from 'react-router-dom'
 import type { Project } from '../../types/project'
 
 interface ProjectCardProps {
@@ -38,6 +39,14 @@ function ProjectCard({ project }: ProjectCardProps) {
           Created <time dateTime={project.createdAt}>{createdLabel}</time>
         </p>
       )}
+
+      <Link
+        to={`/projects/${project.id}`}
+        className="mt-4 inline-flex items-center gap-1.5 text-sm font-semibold text-indigo-600 transition-colors hover:text-indigo-700 focus:outline-none focus-visible:underline"
+      >
+        View tasks
+        <span aria-hidden="true">&rarr;</span>
+      </Link>
     </article>
   )
 }
