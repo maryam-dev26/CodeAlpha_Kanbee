@@ -1,3 +1,5 @@
+import type { ChangeEvent } from 'react'
+import { TASK_STATUSES } from '../../types/task'
 import type { Task, TaskPriority, TaskStatus } from '../../types/task'
 
 const STATUS_META: Record<TaskStatus, { label: string; className: string }> = {
@@ -34,26 +36,85 @@ function formatDate(value: string, timeZone?: string): string {
 
 interface TaskCardProps {
   task: Task
+  isStatusUpdating?: boolean
+  statusError?: string | null
   onEdit: (task: Task) => void
   onDelete: (task: Task) => void
+  onStatusChange: (task: Task, status: TaskStatus) => void
 }
 
-function TaskCard({ task, onEdit, onDelete }: TaskCardProps) {
+function TaskCard({
+  task,
+  isStatusUpdating = false,
+  statusError = null,
+  onEdit,
+  onDelete,
+  onStatusChange,
+}: TaskCardProps) {
   const status = STATUS_META[task.status]
   const priority = PRIORITY_META[task.priority]
   const dueLabel = task.dueDate ? formatDate(task.dueDate, 'UTC') : ''
   const createdLabel = formatDate(task.createdAt)
 
+  function handleStatusChange(event: ChangeEvent<HTMLSelectElement>) {
+    const nextStatus = event.target.value as TaskStatus
+
+    if (nextStatus !== task.status) {
+      onStatusChange(task, nextStatus)
+    }
+  }
+
   return (
     <article className="flex h-full flex-col rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
       <div className="flex items-start justify-between gap-3">
         <h3 className="text-base font-semibold text-slate-900">{task.title}</h3>
-        <span
-          className={`inline-flex shrink-0 items-center rounded-full px-2.5 py-1 text-xs font-medium ${status.className}`}
-        >
-          {status.label}
-        </span>
+        <div className="relative shrink-0">
+          <select
+            value={task.status}
+            onChange={handleStatusChange}
+            disabled={isStatusUpdating}
+            aria-label={`Status for ${task.title}`}
+            className={`cursor-pointer appearance-none rounded-full py-1 pl-2.5 pr-7 text-xs font-medium transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60 ${status.className}`}
+          >
+            {TASK_STATUSES.map((value) => (
+              <option key={value} value={value}>
+                {STATUS_META[value].label}
+              </option>
+            ))}
+          </select>
+
+          {isStatusUpdating ? (
+            <svg
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="3"
+              aria-hidden="true"
+              className="pointer-events-none absolute right-2 top-1/2 h-3 w-3 -translate-y-1/2 animate-spin"
+            >
+              <circle cx="12" cy="12" r="9" className="opacity-25" />
+              <path strokeLinecap="round" d="M21 12a9 9 0 0 0-9-9" />
+            </svg>
+          ) : (
+            <svg
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              aria-hidden="true"
+              className="pointer-events-none absolute right-2 top-1/2 h-3 w-3 -translate-y-1/2"
+            >
+              <path strokeLinecap="round" strokeLinejoin="round" d="m6 9 6 6 6-6" />
+            </svg>
+          )}
+        </div>
       </div>
+
+      {statusError && (
+        <p role="alert" className="mt-2 text-xs text-rose-600">
+          {statusError}
+        </p>
+      )}
 
       <p
         className={`mt-2 line-clamp-3 text-sm ${

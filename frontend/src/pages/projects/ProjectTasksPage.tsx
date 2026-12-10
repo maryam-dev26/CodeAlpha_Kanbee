@@ -6,11 +6,11 @@ import TaskCard from '../../components/tasks/TaskCard'
 import TaskFormModal from '../../components/tasks/TaskFormModal'
 import type { TaskFormMode } from '../../components/tasks/TaskFormModal'
 import { fetchProject } from '../../services/projects'
-import { deleteTask, fetchProjectTasks } from '../../services/tasks'
+import { deleteTask, fetchProjectTasks, updateTaskStatus } from '../../services/tasks'
 import { getRequestErrorInfo } from '../../utils/apiError'
 import type { RequestErrorInfo } from '../../utils/apiError'
 import type { Project } from '../../types/project'
-import type { Task } from '../../types/task'
+import type { Task, TaskStatus } from '../../types/task'
 
 interface EmptyTasksProps {
   onCreate: () => void
@@ -75,6 +75,8 @@ function ProjectTasksPage() {
   const [taskToDelete, setTaskToDelete] = useState<Task | null>(null)
   const [isDeleting, setIsDeleting] = useState(false)
   const [deleteError, setDeleteError] = useState<RequestErrorInfo | null>(null)
+  const [updatingStatusIds, setUpdatingStatusIds] = useState<string[]>([])
+  const [statusErrors, setStatusErrors] = useState<Record<string, string>>({})
   const [successMessage, setSuccessMessage] = useState('')
 
   useEffect(() => {
@@ -134,6 +136,34 @@ function ProjectTasksPage() {
   function handleEditTask(task: Task) {
     setIsCreateOpen(false)
     setEditingTask(task)
+  }
+
+  async function handleStatusChange(task: Task, status: TaskStatus) {
+    if (task.status === status || updatingStatusIds.includes(task.id)) {
+      return
+    }
+
+    setUpdatingStatusIds((previous) => [...previous, task.id])
+    setStatusErrors((previous) => {
+      const next = { ...previous }
+      delete next[task.id]
+      return next
+    })
+
+    try {
+      const updatedTask = await updateTaskStatus(task.id, status)
+      setTasks((previous) =>
+        previous.map((item) => (item.id === updatedTask.id ? updatedTask : item)),
+      )
+      setSuccessMessage(`Task “${updatedTask.title}” status was updated successfully.`)
+    } catch (error) {
+      setStatusErrors((previous) => ({
+        ...previous,
+        [task.id]: getRequestErrorInfo(error).message,
+      }))
+    } finally {
+      setUpdatingStatusIds((previous) => previous.filter((id) => id !== task.id))
+    }
   }
 
   function handleDeleteRequest(task: Task) {
@@ -284,8 +314,11 @@ function ProjectTasksPage() {
                   <TaskCard
                     key={task.id}
                     task={task}
+                    isStatusUpdating={updatingStatusIds.includes(task.id)}
+                    statusError={statusErrors[task.id] ?? null}
                     onEdit={handleEditTask}
                     onDelete={handleDeleteRequest}
+                    onStatusChange={handleStatusChange}
                   />
                 ))}
               </div>

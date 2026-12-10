@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { createTask, deleteTask, fetchProjectTasks, updateTask } from '../src/services/tasks'
+import { createTask, deleteTask, fetchProjectTasks, updateTask, updateTaskStatus } from '../src/services/tasks'
 import { normalizeTaskValues, validateTask } from '../src/utils/validation'
 import type { TaskValues } from '../src/utils/validation'
 
@@ -154,6 +154,25 @@ describe('task service', () => {
       priority: 'high',
       dueDate: '2026-12-20T00:00:00.000Z',
     })
+  })
+
+  it('updates only the status through the task endpoint', async () => {
+    const fetchMock = vi.fn().mockResolvedValueOnce(
+      jsonResponse(200, {
+        success: true,
+        data: { task: makeTaskBody({ status: 'in-progress' }) },
+      }),
+    )
+    vi.stubGlobal('fetch', fetchMock)
+
+    const task = await updateTaskStatus('task-1', 'in-progress')
+
+    expect(String(fetchMock.mock.calls[0][0])).toContain('/api/tasks/task-1')
+    expect(fetchMock.mock.calls[0][1]).toMatchObject({ method: 'PATCH' })
+    expect(JSON.parse(String((fetchMock.mock.calls[0][1] as RequestInit).body))).toEqual({
+      status: 'in-progress',
+    })
+    expect(task).toMatchObject({ id: 'task-1', status: 'in-progress' })
   })
 
   it('deletes a task by id', async () => {

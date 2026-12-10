@@ -83,6 +83,18 @@ export async function updateTask(taskId: string, input: TaskInput): Promise<Task
   return parseTaskPayload(payload)
 }
 
+export async function updateTaskStatus(
+  taskId: string,
+  status: TaskStatus,
+): Promise<Task> {
+  const payload = await apiRequest<unknown>(`/api/tasks/${encodeURIComponent(taskId)}`, {
+    method: 'PATCH',
+    body: { status },
+  })
+
+  return parseTaskPayload(payload)
+}
+
 export async function deleteTask(taskId: string): Promise<void> {
   await apiRequest<unknown>(`/api/tasks/${encodeURIComponent(taskId)}`, {
     method: 'DELETE',
