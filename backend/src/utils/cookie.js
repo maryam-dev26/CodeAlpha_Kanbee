@@ -17,7 +17,7 @@ function baseCookieOptions() {
   return {
     httpOnly: true,
     secure: env.isProduction,
-    sameSite: env.isProduction ? 'none' : 'lax',
+    sameSite: 'lax',
   }
 }
 
